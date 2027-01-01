@@ -1,17 +1,20 @@
 # Rec TV Servers
 
-Cloudflare Worker API for [rectvweb](https://github.com/nico72113gamer-droid/rectvweb). Deploy from the Cloudflare dashboard; **Wrangler is not required**.
+Cloudflare Worker API for [rectvweb](https://github.com/nico72113gamer-droid/rectvweb). It includes `wrangler.jsonc` so Cloudflare's Git-based Worker deployment can identify `worker.js`. You do **not** need to run `wrangler deploy` locally.
 
-## Cloudflare setup (dashboard)
+## Deploy from GitHub or the dashboard
 
-1. Open **Workers & Pages → Create → Worker**, name it (for example, `rectvservers`), and deploy the starter.
-2. Open **Edit code**, replace the starter with the contents of `worker.js`, and click **Deploy**.
+**GitHub-connected deployment:** In Cloudflare, open **Workers & Pages → Create → Import a repository**, select `nico72113gamer-droid/rectvservers`, and use the repository root as the build directory. The `wrangler.jsonc` file points Cloudflare at `worker.js`; no custom build command or local `wrangler deploy` is needed. If Cloudflare asks for a deploy command, select its Wrangler-based default for Workers Builds rather than a Pages static-site build.
+
+**Dashboard editor deployment:** Alternatively, create a Worker in **Workers & Pages**, open **Edit code**, paste the contents of `worker.js`, and click **Deploy**. This route does not use the GitHub build pipeline.
+
+After either route, configure the bindings and secret below:
 3. In **Settings → Bindings**, add:
    - **D1 database** binding named `DB`. Create a D1 database (for example, `rectv-tv`).
    - **R2 bucket** binding named `MEDIA`. Create a bucket (for example, `rectv-tv-media`).
 4. In **Settings → Variables and Secrets**, add secret `ADMIN_PIN` with a numeric PIN you choose. Do not put it in website code or GitHub.
 5. Optional: set `PUBLIC_MEDIA_BASE` only if you configure a public media domain. Otherwise leave it unset and the Worker serves media from `/media/:id`.
-6. Deploy again after adding bindings/secrets. Open the Worker URL; it should return a JSON service status.
+6. Save/deploy the Worker after adding bindings and secrets. Open the Worker URL; it should return a JSON service status.
 
 The Worker creates its D1 tables automatically. You can also run `schema.sql` in the D1 Console if you prefer.
 
