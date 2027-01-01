@@ -120,7 +120,7 @@ export default {
     const range=req.headers.get("Range");
     let obj;
     if(range) {
-      const match=range.match(/^bytes=(\\d*)-(\\d*)$/);
+      const match=range.match(/^bytes=(\d*)-(\d*)$/);
       if(!match) return new Response(null,{status:416,headers:CORS});
       const sizeHead=await env.MEDIA.head(video.object_key); if(!sizeHead) return fail("Media not found.",404);
       const size=sizeHead.size, start=match[1]?Number(match[1]):0, end=match[2]?Math.min(Number(match[2]),size-1):size-1;
