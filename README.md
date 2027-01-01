@@ -8,15 +8,30 @@ Cloudflare Worker API for [rectvweb](https://github.com/nico72113gamer-droid/rec
 
 **Dashboard editor deployment:** Alternatively, create a Worker in **Workers & Pages**, open **Edit code**, paste the contents of `worker.js`, and click **Deploy**. This route does not use the GitHub build pipeline.
 
-After either route, configure the bindings and secret below:
-3. In **Settings → Bindings**, add:
-   - **D1 database** binding named `DB`. Create a D1 database (for example, `rectv-tv`).
-   - **R2 bucket** binding named `MEDIA`. Create a bucket (for example, `rectv-tv-media`).
-4. In **Settings → Variables and Secrets**, add secret `ADMIN_PIN` with a numeric PIN you choose. Do not put it in website code or GitHub.
-5. Optional: set `PUBLIC_MEDIA_BASE` only if you configure a public media domain. Otherwise leave it unset and the Worker serves media from `/media/:id`.
-6. Save/deploy the Worker after adding bindings and secrets. Open the Worker URL; it should return a JSON service status.
+After either route, configure these Cloudflare resources:
 
-The Worker creates its D1 tables automatically. You can also run `schema.sql` in the D1 Console if you prefer.
+### Required for website chat
+
+1. Open **Workers & Pages → rectvservers → Settings → Bindings**.
+2. Add a **D1 database** binding.
+3. Set the variable/binding name to exactly **DB** (uppercase).
+4. Create or select a D1 database, such as `rectv-tv`.
+5. Save and deploy the Worker.
+
+**The DB binding is required for chat.** It stores chat messages and is also used for the site's queue, viewer count, and admin sessions. The Worker creates the required tables automatically on its first request. You do not need to create the chat table manually.
+
+### Required for video uploads and playback
+
+- Add an **R2 bucket** binding named exactly **MEDIA** and select your video bucket.
+- Chat does not need R2, but video upload/playback does.
+
+### Required for admin features
+
+- Under **Settings → Variables and Secrets**, add a secret named **ADMIN_PIN** with the numeric PIN you choose. Never put this PIN in the website code or GitHub.
+
+Optional: set **PUBLIC_MEDIA_BASE** only if you configure a public media domain. Otherwise leave it unset and the Worker serves media from `/media/:id`.
+
+After adding bindings/secrets, save and deploy the Worker again. Open the Worker URL; it should return a JSON service status. If the D1 binding is missing, the API now returns a clear setup error rather than the confusing `Cannot read properties of undefined (reading 'batch')` message.
 
 ## Connect the website
 
