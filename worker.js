@@ -57,8 +57,11 @@ export default {
  async fetch(req,env) {
   try {
    if(req.method==="OPTIONS") return new Response(null,{status:204,headers:CORS});
-   await ensure(env);
+   // D1 is required for persistent chat, queue, sessions and video metadata.
+   // Return a clear setup error instead of a cryptic "reading 'batch'" exception.
+   if(!env || !env.DB) return fail("Missing Cloudflare D1 binding: add a D1 database in Worker Settings > Bindings and name the binding exactly DB.",503);
    const url=new URL(req.url), path=url.pathname;
+   await ensure(env);
    if(path==="/api/rec-tv/state" && req.method==="GET") {
     const visitor=req.headers.get("CF-Connecting-IP")||id();
     await env.DB.prepare("INSERT OR REPLACE INTO viewers(visitor,seen_at) VALUES(?,?)").bind(visitor,Date.now()).run();
@@ -78,6 +81,7 @@ export default {
    }
    if(path.startsWith("/api/rec-tv/admin/") && !await authorized(req,env)) return fail("Admin login required.",401);
    if(path==="/api/rec-tv/admin/videos" && req.method==="POST") {
+    if(!env.MEDIA) return fail("Missing Cloudflare R2 binding: add an R2 bucket binding named MEDIA to enable video uploads. Chat does not require this binding.",503);
     const form=await req.formData(), file=form.get("video");
     if(!file || typeof file.stream!=="function") return fail("Upload a video in the 'video' field.");
     if(file.size>500*1024*1024) return fail("Video exceeds the 500 MB upload limit.",413);
@@ -115,6 +119,7 @@ export default {
    }
    const media=path.match(/^\/media\/([^/]+)$/);
    if(media && req.method==="GET") {
+    if(!env.MEDIA) return fail("Missing Cloudflare R2 binding: add an R2 bucket binding named MEDIA.",503);
     const video=await env.DB.prepare("SELECT object_key,filename FROM videos WHERE id=?").bind(decodeURIComponent(media[1])).first();
     if(!video) return fail("Video not found.",404);
     const range=req.headers.get("Range");
