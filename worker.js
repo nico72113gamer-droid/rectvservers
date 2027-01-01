@@ -117,9 +117,20 @@ export default {
    if(media && req.method==="GET") {
     const video=await env.DB.prepare("SELECT object_key,filename FROM videos WHERE id=?").bind(decodeURIComponent(media[1])).first();
     if(!video) return fail("Video not found.",404);
-    const obj=await env.MEDIA.get(video.object_key); if(!obj) return fail("Media not found.",404);
-    const headers=new Headers(CORS); headers.set("Content-Type",obj.httpMetadata?.contentType||"video/mp4");headers.set("Content-Disposition",'inline; filename="'+safeName(video.filename)+'"');headers.set("Accept-Ranges","bytes"); if(obj.httpMetadata?.cacheControl)headers.set("Cache-Control",obj.httpMetadata.cacheControl);
-    // Cloudflare R2 object responses stream; browsers can play and seek using normal range support when served through R2 custom domain.
+    const range=req.headers.get("Range");
+    let obj;
+    if(range) {
+      const match=range.match(/^bytes=(\\d*)-(\\d*)$/);
+      if(!match) return new Response(null,{status:416,headers:CORS});
+      const sizeHead=await env.MEDIA.head(video.object_key); if(!sizeHead) return fail("Media not found.",404);
+      const size=sizeHead.size, start=match[1]?Number(match[1]):0, end=match[2]?Math.min(Number(match[2]),size-1):size-1;
+      if(start>=size || end<start) return new Response(null,{status:416,headers:{...CORS,"Content-Range":`bytes */${size}` }});
+      obj=await env.MEDIA.get(video.object_key,{range:{offset:start,length:end-start+1}});
+      const headers=new Headers(CORS); headers.set("Content-Type",obj.httpMetadata?.contentType||"video/mp4"); headers.set("Content-Disposition",'inline; filename="'+safeName(video.filename)+'"'); headers.set("Accept-Ranges","bytes"); headers.set("Content-Range",`bytes ${start}-${end}/${size}`); headers.set("Content-Length",String(end-start+1)); if(obj.httpMetadata?.cacheControl) headers.set("Cache-Control",obj.httpMetadata.cacheControl);
+      return new Response(obj.body,{status:206,headers});
+    }
+    obj=await env.MEDIA.get(video.object_key); if(!obj) return fail("Media not found.",404);
+    const headers=new Headers(CORS); headers.set("Content-Type",obj.httpMetadata?.contentType||"video/mp4");headers.set("Content-Disposition",'inline; filename="'+safeName(video.filename)+'"');headers.set("Accept-Ranges","bytes"); headers.set("Content-Length",String(obj.size)); if(obj.httpMetadata?.cacheControl)headers.set("Cache-Control",obj.httpMetadata.cacheControl);
     return new Response(obj.body,{headers});
    }
    if(path==="/") return json({service:"Rec TV API",status:"online",routes:["GET /api/rec-tv/state","POST /api/rec-tv/admin/login","POST /api/rec-tv/admin/videos","DELETE /api/rec-tv/admin/videos/:id","PUT /api/rec-tv/admin/queue","GET/POST /api/rec-tv/chat","GET /media/:id"]});
